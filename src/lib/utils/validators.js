@@ -1,4 +1,5 @@
 import { RESTRICTED_HEADERS } from './constants.js';
+import { maskTemplates } from './variables.js';
 
 /**
  * Validate URL string
@@ -87,6 +88,16 @@ export function validateXml(xml) {
 	} catch (e) {
 		return { valid: false, error: e.message };
 	}
+}
+
+/**
+ * Validate a raw body. {{variables}} are allowed anywhere a value is.
+ * @returns {{ valid: boolean, error?: string, line?: number, column?: number }}
+ */
+export function validateBody(bodyType, raw) {
+	if (bodyType === 'json') return validateJson(maskTemplates(raw));
+	if (bodyType === 'xml') return validateXml(raw);
+	return { valid: true };
 }
 
 /**

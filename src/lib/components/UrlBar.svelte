@@ -2,10 +2,13 @@
 	import { createEventDispatcher } from 'svelte';
 	import MethodSelector from './MethodSelector.svelte';
 	import { validateUrl } from '$lib/utils/validators.js';
+	import { createResolver, resolveUrl } from '$lib/utils/variables.js';
 
 	export let method = 'GET';
 	export let url = '';
 	export let loading = false;
+	/** Variable resolver, so {{baseUrl}}/path validates against its real value */
+	export let resolver = createResolver();
 
 	const dispatch = createEventDispatcher();
 	let validation = { valid: true };
@@ -20,6 +23,9 @@
 		{ label: 'HTTPBin Status 500 Server Error', method: 'GET', url: 'https://httpbin.org/status/500' }
 	];
 
+	// Re-check when a saved request is opened or the environment changes
+	$: url, resolver, validate();
+
 	function handleInput(e) {
 		url = e.target.value;
 		validate();
@@ -31,7 +37,10 @@
 			validation = { valid: true };
 			return true;
 		}
-		validation = validateUrl(url);
+		const resolved = resolveUrl(url, [], null, resolver);
+		validation = resolved.missing.length
+			? { valid: false, error: `No value set for variable: ${resolved.missing.join(', ')}` }
+			: validateUrl(resolved.url);
 		return validation.valid;
 	}
 
@@ -81,9 +90,10 @@
 
 		<div class="input-inner">
 			<input
-				type="url"
+				type="text"
+				inputmode="url"
 				class="url-input"
-				placeholder="Enter request URL (e.g. https://jsonplaceholder.typicode.com/posts)..."
+				placeholder="Enter request URL, e.g. https://api.example.com/users or {'{{baseUrl}}'}/users"
 				value={url}
 				on:input={handleInput}
 				on:keydown={handleKeydown}

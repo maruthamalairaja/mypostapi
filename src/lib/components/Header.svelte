@@ -2,6 +2,10 @@
 	import { createEventDispatcher } from 'svelte';
 	import { base } from '$app/paths';
 	import { layoutStore } from '$lib/stores/layout.js';
+	import { authStore } from '$lib/stores/auth.js';
+	import { historyStore } from '$lib/stores/history.js';
+	import { workspaceStore } from '$lib/stores/workspace.js';
+	import { toast } from '$lib/stores/toast.js';
 
 	export let theme = 'dark';
 
@@ -13,13 +17,53 @@
 	}
 
 	function handleReset() {
-		if (confirm('Clear all request data, parameters, headers, and response?')) {
+		if (confirm('Clear the current request and response? Saved collections and environments are kept.')) {
 			dispatch('resetAll');
 			if (typeof window !== 'undefined') {
 				window.dispatchEvent(new CustomEvent('resetAll'));
 			}
 		}
 	}
+
+	async function handleSignIn() {
+		try {
+			await authStore.signIn();
+			await historyStore.prepareDriveVault();
+		} catch (err) {
+			toast(err.message || 'Google Sign-In failed', 'error', 4000);
+		}
+	}
+
+	async function handleSignOut() {
+		try {
+			await workspaceStore.flush();
+		} catch {
+			const message =
+				'Your latest collection and environment changes could not be saved to Google Drive. Sign out and lose them?';
+			if (!confirm(message)) return;
+		}
+		historyStore.resetSession();
+		authStore.signOut();
+		toast('Signed out. Back to in-memory mode.', 'info', 2200);
+	}
+
+	async function handleHistoryClick() {
+		if ($historyStore.unlocked) {
+			historyStore.openDrawer();
+		} else if ($historyStore.folderId) {
+			historyStore.openPassphrasePrompt();
+		} else {
+			// Remembered sign-in that is not connected to Drive yet
+			try {
+				if (!authStore.hasValidToken()) await authStore.signIn($authStore.user.email);
+				await historyStore.prepareDriveVault();
+			} catch (err) {
+				toast(err.message || 'Could not reconnect to Google Drive', 'error', 4000);
+			}
+		}
+	}
+
+	$: needsReconnect = !$historyStore.unlocked && !$historyStore.folderId && !$authStore.accessToken;
 </script>
 
 <header class="site-header">
@@ -39,12 +83,25 @@
 					<span class="brand-sub">API Request & Response Tester</span>
 				</span>
 			</a>
-			<div class="security-badge" title="Requests run strictly client-side. No history or credentials are saved.">
+			<div
+				class="security-badge"
+				title={$authStore.user
+					? 'API history, collections and environments are encrypted locally with your passphrase and stored in Google Drive (SAM API CLIENT).'
+					: 'Requests run strictly client-side. No history or credentials are saved.'}
+			>
 				<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
 					<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
 				</svg>
-				<span>100% Client-Side · In-Memory Only</span>
+				<span>
+					{#if $authStore.user && $historyStore.unlocked}
+						Encrypted Drive Sync · SAM API CLIENT
+					{:else if $authStore.user}
+						Signed In · Vault Locked
+					{:else}
+						100% Client-Side · In-Memory Only
+					{/if}
+				</span>
 			</div>
 		</div>
 
@@ -93,6 +150,55 @@
 				</svg>
 				<span>Clear All</span>
 			</button>
+
+			{#if $authStore.user}
+				<button
+					type="button"
+					class="auth-pill-btn"
+					on:click={handleHistoryClick}
+					disabled={$authStore.loading || $historyStore.loading}
+					title={$historyStore.unlocked
+						? 'Open encrypted API history'
+						: needsReconnect
+							? 'Google access has expired. Click to renew it.'
+							: 'Unlock encrypted API history'}
+				>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<circle cx="12" cy="12" r="10"></circle>
+						<polyline points="12 6 12 12 16 14"></polyline>
+					</svg>
+					<span>
+						{$historyStore.unlocked
+							? `History (${$historyStore.items.length})`
+							: needsReconnect
+								? 'Reconnect Drive'
+								: 'Unlock History'}
+					</span>
+				</button>
+
+				<div class="user-chip" title={$authStore.user.email}>
+					{#if $authStore.user.picture}
+						<img src={$authStore.user.picture} alt="" class="user-avatar" referrerpolicy="no-referrer" />
+					{/if}
+					<span class="user-name">{$authStore.user.name?.split(' ')[0] || 'Account'}</span>
+					<button type="button" class="signout-btn" on:click={handleSignOut} title="Sign out">
+						Sign out
+					</button>
+				</div>
+			{:else}
+				<button
+					type="button"
+					class="signin-btn"
+					on:click={handleSignIn}
+					disabled={$authStore.loading}
+					title="Sign in with Google to save & retrieve encrypted API history in Google Drive"
+				>
+					<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+						<path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z"/>
+					</svg>
+					<span>{$authStore.loading ? 'Signing in...' : 'Sign in'}</span>
+				</button>
+			{/if}
 
 			<button
 				type="button"
@@ -260,5 +366,66 @@
 		.security-badge {
 			display: none;
 		}
+		.user-name {
+			display: none;
+		}
+	}
+	.signin-btn,
+	.auth-pill-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 6px 11px;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--border-strong);
+		background: var(--bg-inset);
+		color: var(--text);
+		font-family: var(--font-display);
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+	.signin-btn:hover:not(:disabled),
+	.auth-pill-btn:hover:not(:disabled) {
+		border-color: var(--accent);
+		background: var(--bg-surface);
+	}
+	.signin-btn:disabled,
+	.auth-pill-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+	.user-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 3px 8px 3px 4px;
+		border-radius: 999px;
+		border: 1px solid var(--border-strong);
+		background: var(--bg-inset);
+	}
+	.user-avatar {
+		width: 22px;
+		height: 22px;
+		border-radius: 999px;
+		object-fit: cover;
+	}
+	.user-name {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--text);
+	}
+	.signout-btn {
+		background: transparent;
+		border: 0;
+		border-left: 1px solid var(--border-strong);
+		padding: 0 0 0 7px;
+		color: var(--text-muted);
+		font-size: 11.5px;
+		cursor: pointer;
+	}
+	.signout-btn:hover {
+		color: var(--accent);
 	}
 </style>

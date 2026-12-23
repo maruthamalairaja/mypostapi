@@ -2,14 +2,24 @@
 
 A modern, professional, lightweight, completely client-side API testing tool built with **Svelte**, tailored in an enterprise-grade Executive Crimson & Mahogany theme with comprehensive light and dark mode handling.
 
-Designed as an in-browser REST API workspace with instant reactivity, zero persistent storage, and zero tracking.
+Designed as an in-browser REST API workspace with instant reactivity, optional encrypted sync, and zero tracking.
 
 ---
 
 ## Key Features
 
 - **100% Client-Side Execution**: All requests are executed directly in the browser using the native Fetch API. No backend, no proxy, no telemetry.
-- **Strict In-Memory State**: Zero LocalStorage, SessionStorage, IndexedDB, or cookies. Refreshing or closing the tab instantly clears all request configurations, URLs, headers, and credentials.
+- **In-Memory by Default**: Signed out, requests, collections and environments live only in the tab (LocalStorage holds only theme and layout preferences, plus your Google sign-in if you choose to remember it). Export to a file to keep them.
+- **Optional Encrypted Sync**: Sign in with Google to store history, collections and environments in your own Drive, encrypted in the browser with your passphrase. Passwords, tokens and secret variables are never stored.
+- **Remember Me**: Tick "Remember my Google sign-in on this browser" in the passphrase dialog to stay signed in after closing the tab. Your Google profile and a short-lived Drive access token are kept in LocalStorage until you sign out. Google access lasts about an hour; after that, click **Reconnect Drive** to renew it. The vault passphrase is never saved, so you enter it each time.
+- **Collections and Groups**: Save requests (`Ctrl+S`) into nested groups; rename, move, duplicate, search and delete them.
+- **Environments and Variables**:
+  - Use `{{name}}` in the URL, params, headers, body and authorization. Values can refer to other variables.
+  - Precedence, lowest to highest: globals, outer group, inner group, active environment.
+  - Built-in: `{{$guid}}`, `{{$randomUUID}}`, `{{$timestamp}}`, `{{$isoTimestamp}}`, `{{$randomInt}}`.
+  - Secret variables are masked and left blank when synced or exported, so re-enter them each session. Names that look like credentials are secret by default; use the Secret button to change that.
+- **Postman Import / Export**: Collections (v2.0 and v2.1 in, v2.1 out), environments and globals. Scripts and OAuth-style authorization are skipped on import.
+- **Copy as Code**: Copy the current request as a cURL command or a JavaScript `fetch` function, with your keys filled in or replaced by placeholders.
 - **Request Builder**:
   - Full HTTP method support: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` with distinct visual badges.
   - Bidirectional Query Parameter synchronization between URL bar and Params table.

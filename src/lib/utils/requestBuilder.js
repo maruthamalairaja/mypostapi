@@ -61,6 +61,14 @@ export function parseQueryParamsFromUrl(fullUrl) {
 		});
 }
 
+/** encodeURIComponent that leaves {{variable}} references readable */
+function encodeKeepingTemplates(text) {
+	return text
+		.split(/(\{\{[^{}]+\}\})/)
+		.map((part, i) => (i % 2 ? part : encodeURIComponent(part)))
+		.join('');
+}
+
 /**
  * Construct full URL with enabled query parameters and Auth query parameters
  * @param {string} baseUrl
@@ -97,7 +105,7 @@ export function buildResolvedUrl(baseUrl, params = [], authConfig = null) {
 	}
 
 	const queryString = activeParams
-		.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+		.map(([k, v]) => `${encodeKeepingTemplates(k)}=${encodeKeepingTemplates(v)}`)
 		.join('&');
 
 	return `${cleanBase}?${queryString}`;

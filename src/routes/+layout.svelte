@@ -5,7 +5,11 @@
 	import Header from '$lib/components/Header.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import ToastHost from '$lib/components/ToastHost.svelte';
+	import PassphraseModal from '$lib/components/PassphraseModal.svelte';
+	import HistoryDrawer from '$lib/components/HistoryDrawer.svelte';
 	import { layoutStore } from '$lib/stores/layout.js';
+	import { authStore } from '$lib/stores/auth.js';
+	import { historyStore } from '$lib/stores/history.js';
 
 	let theme = 'dark';
 
@@ -30,6 +34,10 @@
 	}
 
 	onMount(async () => {
+		authStore.init();
+		// Remembered sign-in that is still valid: go straight to the vault prompt.
+		// On failure the header button lets the user try again.
+		if (authStore.hasValidToken()) historyStore.prepareDriveVault().catch(() => {});
 		try {
 			const saved = localStorage.getItem('sam_api_theme');
 			if (saved === 'light' || saved === 'dark') {
@@ -83,7 +91,13 @@
 		<footer class="row-status-bar">
 			<div class="status-left">
 				<span class="status-dot"></span>
-				<span class="status-text">SAM API Client · 100% In-Memory</span>
+				<span class="status-text">
+					{#if $authStore.user && $historyStore.unlocked}
+						SAM API Client · Encrypted Drive Sync
+					{:else}
+						SAM API Client · 100% In-Memory
+					{/if}
+				</span>
 			</div>
 			<div class="status-right">
 				<span>Side-by-Side Row Mode · Native Fetch API</span>
@@ -93,6 +107,8 @@
 </div>
 
 <ToastHost />
+<PassphraseModal />
+<HistoryDrawer />
 
 <style>
 	.shell {

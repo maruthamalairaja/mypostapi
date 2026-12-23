@@ -2,7 +2,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { BODY_TYPES } from '$lib/utils/constants.js';
 	import { formatJson, minifyJson, formatXml, formatBytes } from '$lib/utils/formatters.js';
-	import { validateJson, validateXml } from '$lib/utils/validators.js';
+	import { validateBody, validateXml } from '$lib/utils/validators.js';
 	import { uid } from '$lib/utils/requestBuilder.js';
 	import { toast } from '$lib/stores/toast.js';
 	import CustomSelect from '$lib/components/CustomSelect.svelte';
@@ -22,7 +22,7 @@
 	// Validation reactively on changes
 	$: {
 		if (bodyType === 'json') {
-			const res = validateJson(bodyData.raw);
+			const res = validateBody('json', bodyData.raw);
 			if (!res.valid) {
 				validationError = `JSON Error at Line ${res.line}, Col ${res.column}: ${res.error}`;
 				isBodyValid = false;
@@ -78,7 +78,7 @@
 
 	function handleValidate() {
 		if (bodyType === 'json') {
-			const res = validateJson(bodyData.raw);
+			const res = validateBody('json', bodyData.raw);
 			if (res.valid) {
 				toast('Valid JSON syntax ✓', 'success', 2500);
 			} else {

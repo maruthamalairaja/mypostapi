@@ -347,6 +347,81 @@ textarea {
 	outline-offset: 2px;
 }
 
+/* Dropdown lists. Browsers without customizable selects keep their native list. */
+option {
+	background-color: var(--bg-elevated);
+	color: var(--text);
+}
+
+@supports (appearance: base-select) {
+	select,
+	::picker(select) {
+		appearance: base-select;
+	}
+
+	select {
+		align-items: center;
+		white-space: nowrap;
+		overflow: hidden;
+		cursor: pointer;
+	}
+
+	select:hover,
+	select:open {
+		border-color: var(--accent);
+	}
+
+	select::picker-icon {
+		content: '';
+		flex-shrink: 0;
+		width: 6px;
+		height: 6px;
+		margin: 0 3px 3px auto;
+		border: solid var(--text-muted);
+		border-width: 0 1.5px 1.5px 0;
+		transform: rotate(45deg);
+	}
+
+	::picker(select) {
+		margin: 4px 0;
+		padding: 4px;
+		max-height: 320px;
+		border: 1px solid var(--border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--bg-elevated);
+		color: var(--text);
+		box-shadow: var(--card-shadow-hover);
+	}
+
+	option {
+		min-height: 30px;
+		padding: 5px 10px;
+		border-radius: 4px;
+		background-color: transparent;
+		cursor: pointer;
+	}
+
+	option:hover,
+	option:focus-visible {
+		background-color: var(--bg-hover);
+		outline: none;
+	}
+
+	option:checked {
+		background-color: var(--accent);
+		color: #ffffff;
+	}
+
+	option:checked:hover,
+	option:checked:focus-visible {
+		box-shadow: inset 0 0 0 1px #ffffff;
+	}
+
+	option::checkmark {
+		display: none;
+	}
+}
+
 /* Global styled file selector button */
 input[type="file"]::file-selector-button {
 	font-family: var(--font-body);

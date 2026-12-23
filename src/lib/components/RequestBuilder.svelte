@@ -6,6 +6,10 @@
 	import BodyEditor from './BodyEditor.svelte';
 	import AuthorizationEditor from './AuthorizationEditor.svelte';
 	import CustomSelect from './CustomSelect.svelte';
+	import VariableHints from './VariableHints.svelte';
+	import { toast } from '$lib/stores/toast.js';
+	import { validateBody } from '$lib/utils/validators.js';
+	import { createResolver, resolveUrl, usedVariables } from '$lib/utils/variables.js';
 	import {
 		splitBaseAndQuery,
 		parseQueryParamsFromUrl,
@@ -34,13 +38,15 @@
 	};
 	export let loading = false;
 	export let timeoutMs = 30000;
+	export let resolver = createResolver();
 
 	const dispatch = createEventDispatcher();
 	let activeTab = 'params'; // 'params' | 'headers' | 'body' | 'auth'
 	let isBodyValid = true;
 	let prevBodyType = bodyType;
 
-	$: resolvedUrl = buildResolvedUrl(url, params, authConfig);
+	$: resolvedUrl = resolveUrl(url, params, authConfig, resolver).url;
+	$: variableNames = usedVariables({ method, url, params, headers, bodyType, bodyData, authConfig });
 
 	// Synchronize URL query changes to params
 	function handleUrlChange(newUrl) {
@@ -116,7 +122,13 @@
 	}
 
 	function handleSend() {
-		if (!isBodyValid) return;
+		// Checked here rather than via isBodyValid, which is only current while the Body tab is open
+		const body = ['GET', 'HEAD'].includes(method) ? { valid: true } : validateBody(bodyType, bodyData.raw);
+		if (!body.valid) {
+			activeTab = 'body';
+			toast(`Fix the request body before sending: ${body.error}`, 'error', 4000);
+			return;
+		}
 		dispatch('send');
 	}
 </script>
@@ -128,13 +140,15 @@
 			bind:method
 			bind:url
 			{loading}
-			{timeoutMs}
+			{resolver}
 			on:urlChange={(e) => handleUrlChange(e.detail)}
 			on:methodChange={(e) => (method = e.detail)}
 			on:sampleLoaded={(e) => handleSampleLoaded(e.detail)}
 			on:send={handleSend}
 			on:cancel={() => dispatch('cancel')}
 		/>
+
+		<VariableHints names={variableNames} {resolver} />
 
 		<!-- Tabs Bar -->
 		<div class="tabs-header">
